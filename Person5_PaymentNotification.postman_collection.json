@@ -1,0 +1,158 @@
+{
+  "info": {
+    "name": "Person 5 – Payment + Notification Service",
+    "_postman_id": "person5-payment-notification",
+    "description": "Collection test cho Payment Service (8084) và Notification Service (8086)\nIP: 172.16.35.83",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "payment_host",
+      "value": "172.16.35.83:8084"
+    },
+    {
+      "key": "notification_host",
+      "value": "172.16.35.83:8086"
+    }
+  ],
+  "item": [
+    {
+      "name": "Payment Service",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{payment_host}}/payment/health",
+              "protocol": "http",
+              "host": ["{{payment_host}}"],
+              "path": ["payment", "health"]
+            },
+            "description": "Kiểm tra Payment Service còn sống không.\nKỳ vọng: { \"service\": \"payment-service\", \"status\": \"UP\" }"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"service\": \"payment-service\",\n  \"status\": \"UP\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "[SIMULATE] Trigger BOOKING_CREATED via Kafka (Manual Test)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{payment_host}}/payment/test/trigger",
+              "protocol": "http",
+              "host": ["{{payment_host}}"],
+              "path": ["payment", "test", "trigger"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"123\",\n  \"userId\": \"user-abc\",\n  \"movieId\": \"movie-xyz\",\n  \"seats\": 2,\n  \"totalAmount\": 150000\n}"
+            },
+            "description": "⚠️ Endpoint này chỉ tồn tại nếu bạn tự thêm route /payment/test/trigger vào index.js (dùng cho demo).\nBình thường Payment Service nhận event từ Kafka topic 'booking-created', không qua REST."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notification Service",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{notification_host}}/notification/health",
+              "protocol": "http",
+              "host": ["{{notification_host}}"],
+              "path": ["notification", "health"]
+            },
+            "description": "Kiểm tra Notification Service còn sống không.\nKỳ vọng: { \"service\": \"notification-service\", \"status\": \"UP\" }"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"service\": \"notification-service\",\n  \"status\": \"UP\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "End-to-End Flow (Hướng dẫn Demo)",
+      "item": [
+        {
+          "name": "STEP 1 – Gửi BOOKING_CREATED lên Kafka (Người 4 làm)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://172.16.35.83:8083/bookings",
+              "protocol": "http",
+              "host": ["172.16.35.83"],
+              "port": "8083",
+              "path": ["bookings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"user-abc\",\n  \"movieId\": \"movie-xyz\",\n  \"seats\": 2\n}"
+            },
+            "description": "Gọi Booking Service (Người 4 – port 8083) để tạo booking.\nBooking Service sẽ publish event BOOKING_CREATED lên Kafka.\nPayment Service (Người 5) sẽ tự động nhận và xử lý."
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 2 – Kiểm tra Payment Service vẫn UP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{payment_host}}/payment/health",
+              "protocol": "http",
+              "host": ["{{payment_host}}"],
+              "path": ["payment", "health"]
+            },
+            "description": "Sau khi Booking được tạo, kiểm tra Payment Service vẫn hoạt động.\nXem log console của Payment Service để thấy kết quả PAYMENT_COMPLETED hoặc BOOKING_FAILED."
+          },
+          "response": []
+        },
+        {
+          "name": "STEP 3 – Kiểm tra Notification Service vẫn UP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://{{notification_host}}/notification/health",
+              "protocol": "http",
+              "host": ["{{notification_host}}"],
+              "path": ["notification", "health"]
+            },
+            "description": "Kiểm tra Notification Service vẫn hoạt động.\nXem log console để thấy thông báo:\n  User user-abc đã đặt đơn #123 thành công!\nhoặc thông báo thất bại."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
